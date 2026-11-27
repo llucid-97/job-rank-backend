@@ -31,14 +31,24 @@ async function resolveUserId(customerId: string, metadataUserId?: string) {
     .maybeSingle();
 
   if (error) throw error;
-  if (!data) throw new Error(`No user is linked to Stripe customer ${customerId}.`);
-  return data.user_id as string;
+  return (data?.user_id as string | undefined) ?? null;
+}
+
+async function accountStillExists(userId: string) {
+  const { data, error } = await supabaseAdmin
+    .from("user_entitlements")
+    .select("user_id")
+    .eq("user_id", userId)
+    .maybeSingle();
+  if (error) throw error;
+  return Boolean(data);
 }
 
 async function synchronizeCustomer(session: Stripe.Checkout.Session) {
   const customerId = objectId(session.customer);
   const userId = session.metadata?.user_id ?? session.client_reference_id;
   if (!customerId || !userId) return;
+  if (!(await accountStillExists(userId))) return;
 
   const email = session.customer_details?.email ?? session.customer_email ?? null;
   const { error } = await supabaseAdmin.from("billing_customers").upsert(
@@ -85,6 +95,7 @@ export async function synchronizeSubscription(subscription: Stripe.Subscription)
   }
 
   const userId = await resolveUserId(customerId, subscription.metadata.user_id);
+  if (!userId || !(await accountStillExists(userId))) return;
   const { data: plan, error: planError } = await supabaseAdmin
     .from("billing_plans")
     .select("id, code, monthly_request_limit, ai_cost_limit_usd")
@@ -157,6 +168,7 @@ async function synchronizeInvoice(invoice: Stripe.Invoice) {
     objectId(invoiceRecord.subscription) ??
     objectId(invoiceRecord.parent?.subscription_details?.subscription);
   const userId = await resolveUserId(customerId);
+  if (!userId || !(await accountStillExists(userId))) return;
 
   let localSubscriptionId: string | null = null;
   if (stripeSubscriptionId) {

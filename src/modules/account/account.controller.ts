@@ -2,6 +2,7 @@ import type { NextFunction, Request, Response } from "express";
 import { z } from "zod";
 import { supabaseAdmin } from "../../config/supabase.js";
 import { AppError } from "../../middleware/error-handling.js";
+import { deleteAccount } from "./account-deletion.service.js";
 
 const updateProfileSchema = z.object({
   displayName: z.string().trim().min(1).max(100),
@@ -22,6 +23,19 @@ const updatePreferencesSchema = z.object({
     .union([z.literal(10), z.literal(25), z.literal(50), z.literal(100)])
     .optional(),
 });
+
+export async function deleteMe(
+  request: Request,
+  response: Response,
+  next: NextFunction,
+) {
+  try {
+    await deleteAccount(request.auth!.userId);
+    response.status(204).send();
+  } catch (error) {
+    next(error);
+  }
+}
 
 export async function getMe(
   request: Request,

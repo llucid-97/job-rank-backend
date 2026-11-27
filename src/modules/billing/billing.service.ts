@@ -34,7 +34,11 @@ async function getPlan(planCode: string) {
 
   if (error) throw error;
   if (!data) {
-    throw new AppError(404, "BILLING_PLAN_NOT_FOUND", "The selected billing plan was not found.");
+    throw new AppError(
+      404,
+      "BILLING_PLAN_NOT_FOUND",
+      "The selected billing plan was not found.",
+    );
   }
 
   return data;
@@ -139,17 +143,19 @@ export async function createCheckoutSession(input: {
       `${env.FRONTEND_URL}/#/account?checkout=cancelled`,
   });
 
-  const { error } = await supabaseAdmin.from("billing_checkout_sessions").insert({
-    user_id: input.userId,
-    billing_plan_id: plan.id,
-    stripe_checkout_session_id: session.id,
-    stripe_customer_id: customerId,
-    status: session.status ?? "open",
-    checkout_url: session.url,
-    expires_at: session.expires_at
-      ? new Date(session.expires_at * 1000).toISOString()
-      : null,
-  });
+  const { error } = await supabaseAdmin
+    .from("billing_checkout_sessions")
+    .insert({
+      user_id: input.userId,
+      billing_plan_id: plan.id,
+      stripe_checkout_session_id: session.id,
+      stripe_customer_id: customerId,
+      status: session.status ?? "open",
+      checkout_url: session.url,
+      expires_at: session.expires_at
+        ? new Date(session.expires_at * 1000).toISOString()
+        : null,
+    });
 
   if (error) throw error;
 
@@ -218,7 +224,9 @@ export async function getCurrentSubscription(userId: string) {
   return data;
 }
 
-export function stripeId(value: string | Stripe.Customer | Stripe.Subscription | null) {
+export function stripeId(
+  value: string | Stripe.Customer | Stripe.Subscription | null,
+) {
   if (!value) return null;
   return typeof value === "string" ? value : value.id;
 }

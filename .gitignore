@@ -7,3 +7,7 @@ dist/
 coverage/
 .vscode/
 .DS_Store
+desktop.ini
+*.toml
+migrations/
+*.sql
