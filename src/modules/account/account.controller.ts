@@ -3,6 +3,7 @@ import { z } from "zod";
 import { supabaseAdmin } from "../../config/supabase.js";
 import { env } from "../../config/env.js";
 import { AppError } from "../../middleware/error-handling.js";
+import { deleteAccount } from "./account-deletion.service.js";
 import { boundedText, searchStateSchema } from "../jobs/search-state.schema.js";
 
 const updateProfileSchema = z.object({
@@ -26,6 +27,22 @@ const updatePreferencesSchema = z.object({
     .union([z.literal(1), z.literal(3), z.literal(5), z.literal(10), z.literal(25), z.literal(50), z.literal(100)])
     .optional(),
 });
+
+export async function deleteMe(
+  request: Request,
+  response: Response,
+  next: NextFunction,
+) {
+  try {
+    if (!env.ACCOUNT_DELETION_ENABLED) {
+      throw new AppError(503, "ACCOUNT_DELETION_UNAVAILABLE", "Account deletion is temporarily unavailable.");
+    }
+    await deleteAccount(request.auth!.userId);
+    response.status(204).send();
+  } catch (error) {
+    next(error);
+  }
+}
 
 export async function getMe(
   request: Request,

@@ -8,6 +8,9 @@ const environmentSchema = z.object({
     z.union([z.boolean(), z.enum(["true", "false"]).transform(value => value === "true")]),
   ).default(false),
 
+  // Enable only after the account cleanup RPC has passed deployment checks.
+  ACCOUNT_DELETION_ENABLED: z.enum(["true", "false"]).default("false").transform(value => value === "true"),
+
   NODE_ENV: z
     .enum(["development", "test", "production"])
     .default("development"),

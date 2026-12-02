@@ -1,5 +1,6 @@
 import type Stripe from "stripe";
 import { randomUUID } from "node:crypto";
+import { env } from "../../config/env.js";
 import { getStripe } from "../../config/stripe.js";
 import { supabaseAdmin } from "../../config/supabase.js";
 import { AppError } from "../../middleware/error-handling.js";
@@ -33,8 +34,22 @@ async function resolveUserId(customerId: string, metadataUserId?: string) {
     .maybeSingle();
 
   if (error) throw error;
-  if (!data) throw new Error(`No user is linked to Stripe customer ${customerId}.`);
-  return data.user_id as string;
+  if (!data && !env.ACCOUNT_DELETION_ENABLED) {
+    throw new Error(`No user is linked to Stripe customer ${customerId}.`);
+  }
+  return (data?.user_id as string | undefined) ?? null;
+}
+
+async function accountStillExists(userId: string) {
+  if (!env.ACCOUNT_DELETION_ENABLED) return true;
+
+  const { data, error } = await supabaseAdmin
+    .from("user_entitlements")
+    .select("user_id")
+    .eq("user_id", userId)
+    .maybeSingle();
+  if (error) throw error;
+  return Boolean(data);
 }
 
 async function synchronizeCustomer(session: Stripe.Checkout.Session) {
@@ -64,6 +79,8 @@ async function completeCheckoutSession(session: Stripe.Checkout.Session) {
   if (!userId || !billingPlanId) {
     throw new Error(`Completed Stripe Checkout Session ${session.id} is missing its user or billing plan metadata.`);
   }
+
+  if (!(await accountStillExists(userId))) return;
 
   // Validate identity and reconcile the session before synchronizing customer
   // ownership. The RPC preserves owner/plan and ignores stale terminal replays.
@@ -105,6 +122,7 @@ async function synchronizeSubscription(subscription: Stripe.Subscription) {
   }
 
   const userId = await resolveUserId(customerId, subscription.metadata.user_id);
+  if (!userId || !(await accountStillExists(userId))) return;
   const { data: plan, error: planError } = await supabaseAdmin
     .from("billing_plans")
     .select("id, code, monthly_request_limit, ai_cost_limit_usd")
@@ -215,6 +233,7 @@ async function synchronizeInvoice(invoice: Stripe.Invoice) {
     objectId(invoiceRecord.subscription) ??
     objectId(invoiceRecord.parent?.subscription_details?.subscription);
   const userId = await resolveUserId(customerId);
+  if (!userId || !(await accountStillExists(userId))) return;
 
   let localSubscriptionId: string | null = null;
   if (stripeSubscriptionId) {

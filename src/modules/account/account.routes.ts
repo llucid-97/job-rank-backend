@@ -7,6 +7,7 @@ import { reportSearchRestoreFailure } from "./search-restore-diagnostic.js";
 import {
   getMe,
   getPreferences,
+  deleteMe,
   updateMe,
   updatePreferences,
 } from "./account.controller.js";
@@ -14,8 +15,11 @@ import {
 export const accountRouter = Router();
 
 accountRouter.use(authenticate);
-accountRouter.use(requireActiveAccount);
 
+// Account deletion must remain available to authenticated suspended users.
+accountRouter.delete("/me", deleteMe);
+
+accountRouter.use(requireActiveAccount);
 accountRouter.get("/me", getMe);
 accountRouter.patch("/me", updateMe);
 

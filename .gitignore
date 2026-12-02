@@ -8,4 +8,5 @@ coverage/
 .vscode/
 .DS_Store
 .vercel
+desktop.ini
 .env*
